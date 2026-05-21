@@ -4,19 +4,22 @@ import { StatusBar } from 'expo-status-bar';
 import Checkbox from 'expo-checkbox';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import TaskList from './src/components/TaskList';
-import { addTask, deleteTask, getAllTasks, updateTask, TaskItem } from './src/utils/handle-api';
+import { TaskItem } from './src/utils/handle-api';
 import { globalStyles } from './src/styles/global';
 import AboutScreen from './src/components/AboutScreen';
-
-// TODO (Zustand): Importe o seu useTaskStore aqui
+import { useTaskStore } from './src/store/useTaskStore';
 
 export default function App() {
-  // TODO (Zustand): Remova este useState e utilize o seletor da sua store para pegar as tasks
-  const [tasks, setTasks] = useState<TaskItem[]>([]);
-  const [text, setText] = useState("");
+  const tasks = useTaskStore((state) => state.tasks);
+  const loading = useTaskStore((state) => state.loading);
+  const fetchTasks = useTaskStore((state) => state.fetchTasks);
+  const addTask = useTaskStore((state) => state.addTask);
+  const updateTask = useTaskStore((state) => state.updateTask);
+  const deleteAllTasks = useTaskStore((state) => state.deleteAllTasks);
+
+  const [text, setText] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
-  const [taskId, setTaskId] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [taskId, setTaskId] = useState('');
   const [logoError, setLogoError] = useState(false);
   const [filter, setFilter] = useState<'all' | 'completed' | 'pending'>('all');
 
@@ -28,17 +31,16 @@ export default function App() {
   const [priority, setPriority] = useState<'Baixa' | 'Média' | 'Alta'>('Baixa');
 
   useEffect(() => {
-    // TODO (Zustand): Atualize esta chamada para usar a action correspondente da store
-    getAllTasks(setTasks, setLoading);
+    fetchTasks();
   }, []);
 
   const resetForm = () => {
-    setText("");
+    setText('');
     setCompleted(false);
     setDueDate(null);
     setPriority('Baixa');
     setIsUpdating(false);
-    setTaskId("");
+    setTaskId('');
     setModalVisible(false);
   };
 
@@ -51,16 +53,22 @@ export default function App() {
     setModalVisible(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const formattedDate = dueDate ? dueDate.toISOString() : null;
+
     if (isUpdating) {
-      // TODO (Zustand): Substitua a chamada abaixo pela action de atualizar da sua store
-      updateTask(taskId, text, completed, formattedDate, setTasks, resetForm);
+      await updateTask(taskId, text, completed, formattedDate);
     } else {
-      // TODO (Zustand): Substitua a chamada abaixo pela action de adicionar da sua store
-      addTask(text, completed, formattedDate, setTasks, resetForm);
+      await addTask(text, completed, formattedDate);
     }
+
+    resetForm();
   };
+
+  const handleDeleteAll = () => {
+    deleteAllTasks();
+  };
+
 
   const onChangeDate = (event: any, selectedDate?: Date) => {
     setShowDatePicker(false);
@@ -126,8 +134,7 @@ export default function App() {
               styles.deleteButton,
               pressed && styles.deleteButtonPressed
             ]}
-            // TODO (Zustand): Chame a action de deletar todas as tarefas da sua store
-            onPress={() => setTasks([])} 
+            onPress={handleDeleteAll}
           >
             <Text style={styles.actionButtonText}>Excluir todas</Text>
           </Pressable>
@@ -137,16 +144,7 @@ export default function App() {
           <Button title="Sobre o App" onPress={() => setAboutModalVisible(true)} />
         </View>
 
-        {/* TODO (Zustand): Remova as props tasks, onUpdate e onDelete após refatorar o TaskList */}
-        <TaskList 
-          tasks={tasks.filter(t => {
-            if (filter === 'completed') return t.completed;
-            if (filter === 'pending') return !t.completed;
-            return true;
-          })} 
-          onUpdate={updateMode} 
-          onDelete={(id) => deleteTask(id, setTasks)} 
-        />
+        <TaskList filter={filter} onEdit={updateMode} />
 
         {loading && (
           <View style={styles.loaderContainer}>

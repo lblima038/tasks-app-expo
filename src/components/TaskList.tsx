@@ -2,25 +2,31 @@ import React, { useMemo } from 'react';
 import { SectionList, StyleSheet, View, Text } from 'react-native';
 import TaskItem from './TaskItem';
 import { TaskItem as TaskType } from '../utils/handle-api';
+import { useTaskStore } from '../store/useTaskStore';
 
-// TODO (Zustand): Remova as props tasks, onUpdate e onDelete daqui, elas não serão mais necessárias
 interface TaskListProps {
-  tasks: TaskType[];
-  onUpdate: (task: TaskType) => void;
-  onDelete: (id: string) => void;
+  filter: 'all' | 'completed' | 'pending';
+  onEdit: (task: TaskType) => void;
 }
 
-// TODO (Zustand): Importe o useTaskStore e pegue as tasks diretamente da store
-const TaskList: React.FC<TaskListProps> = ({ tasks, onUpdate, onDelete }) => {
+const TaskList: React.FC<TaskListProps> = ({ filter, onEdit }) => {
+  const tasks = useTaskStore((state) => state.tasks);
+
+  const filteredTasks = useMemo(() => {
+    if (filter === 'completed') return tasks.filter((task) => task.completed);
+    if (filter === 'pending') return tasks.filter((task) => !task.completed);
+    return tasks;
+  }, [tasks, filter]);
+
   const sections = useMemo(() => {
-    const completedTasks = tasks.filter((task) => task.completed);
-    const pendingTasks = tasks.filter((task) => !task.completed);
+    const completedTasks = filteredTasks.filter((task) => task.completed);
+    const pendingTasks = filteredTasks.filter((task) => !task.completed);
 
     return [
       { title: '✅ Concluídas', data: completedTasks },
       { title: '📋 Pendentes', data: pendingTasks },
     ];
-  }, [tasks]);
+  }, [filteredTasks]);
 
   return (
     <View style={styles.listContainer}>
@@ -32,14 +38,9 @@ const TaskList: React.FC<TaskListProps> = ({ tasks, onUpdate, onDelete }) => {
           <Text style={styles.sectionHeader}>{title}</Text>
         )}
         renderItem={({ item }) => (
-          
-          <TaskItem
-            task={item}
-            updateMode={() => onUpdate(item)}
-            deleteTask={() => onDelete(item._id)}
-          />
+          <TaskItem task={item} updateMode={() => onEdit(item)} />
         )}
-        renderSectionFooter={({ section }) => 
+        renderSectionFooter={({ section }) =>
           section.data.length === 0 ? (
             <Text style={styles.emptySectionText}>Nenhuma tarefa nesta categoria.</Text>
           ) : null
